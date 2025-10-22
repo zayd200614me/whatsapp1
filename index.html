@@ -1,0 +1,1032 @@
++    1 <!DOCTYPE html>
++    2 <html lang="en">
++    3 <head>
++    4     <meta charset="UTF-8">
++    5     <meta name="viewport" content="width=device-width, initial-scale=1.0">
++    6     <title>WhatsUp - Real Messaging</title>
++    7 
++    8     <!-- PWA Meta Tags -->
++    9     <meta name="description" content="Real-time messaging app with Firebase - Chat with friends and family">
++   10     <meta name="theme-color" content="#075E54">
++   11     <meta name="apple-mobile-web-app-capable" content="yes">
++   12     <meta name="apple-mobile-web-app-status-bar-style" content="default">
++   13     <meta name="apple-mobile-web-app-title" content="WhatsUp">
++   14     <link rel="manifest" href="manifest.json">
++   15 
++   16     <!-- Favicon -->
++   17     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%23075E54'/><path d='M50 25 C35 25 25 35 25 50 C25 55 27 60 30 64 L28 72 L36 70 C40 73 45 75 50 75 C65 75 75 65 75 50 C75 35 65 25 50 25 Z M50 30 C62 30 70 38 70 50 C70 62 62 70 50 70 C46 70 42 69 38 67 L32 68 L33 62 C31 58 30 54 30 50 C30 38 38 30 50 30 Z' fill='white'/></svg>">
++   18 
++   19     <script src="https://cdn.tailwindcss.com"></script>
++   20     
++   21     <!-- Firebase SDK -->
++   22     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
++   23     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
++   24     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
++   25     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
++   26 
++   27     <script>
++   28         tailwind.config = {
++   29             darkMode: 'class',
++   30             theme: {
++   31                 extend: {
++   32                     colors: {
++   33                         'wa-green': '#075E54',
++   34                         'wa-green-light': '#128C7E',
++   35                         'wa-green-dark': '#054940',
++   36                         'wa-teal': '#25D366',
++   37                         'wa-blue': '#34B7F1',
++   38                         'wa-light-bg': '#ECE5DD',
++   39                         'wa-dark-bg': '#0D1418',
++   40                         'wa-dark-panel': '#131C21',
++   41                         'wa-sent': '#DCF8C6',
++   42                         'wa-sent-dark': '#005C4B',
++   43                         'wa-received': '#FFFFFF',
++   44                         'wa-received-dark': '#1F2C33',
++   45                     }
++   46                 }
++   47             }
++   48         }
++   49     </script>
++   50     <style>
++   51         * {
++   52             -webkit-tap-highlight-color: transparent;
++   53         }
++   54 
++   55         body {
++   56             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
++   57         }
++   58 
++   59         .wa-bg-pattern {
++   60             background-color: #ECE5DD;
++   61             background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23d9d9d9' fill-opacity='0.15'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
++   62         }
++   63 
++   64         .wa-bg-pattern-dark {
++   65             background-color: #0D1418;
++   66             background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.02'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
++   67         }
++   68 
++   69         .chat-scroll {
++   70             scrollbar-width: thin;
++   71             scrollbar-color: rgba(0,0,0,0.2) transparent;
++   72         }
++   73 
++   74         .chat-scroll::-webkit-scrollbar {
++   75             width: 6px;
++   76         }
++   77 
++   78         .chat-scroll::-webkit-scrollbar-track {
++   79             background: transparent;
++   80         }
++   81 
++   82         .chat-scroll::-webkit-scrollbar-thumb {
++   83             background: rgba(0,0,0,0.2);
++   84             border-radius: 3px;
++   85         }
++   86 
++   87         .message-bubble {
++   88             max-width: 65%;
++   89             word-wrap: break-word;
++   90             position: relative;
++   91         }
++   92 
++   93         .message-tail-sent {
++   94             position: absolute;
++   95             right: -8px;
++   96             bottom: 0;
++   97             width: 0;
++   98             height: 0;
++   99             border-left: 8px solid #DCF8C6;
++  100             border-bottom: 8px solid transparent;
++  101         }
++  102 
++  103         .dark .message-tail-sent {
++  104             border-left-color: #005C4B;
++  105         }
++  106 
++  107         .message-tail-received {
++  108             position: absolute;
++  109             left: -8px;
++  110             bottom: 0;
++  111             width: 0;
++  112             height: 0;
++  113             border-right: 8px solid #FFFFFF;
++  114             border-bottom: 8px solid transparent;
++  115         }
++  116 
++  117         .dark .message-tail-received {
++  118             border-right-color: #1F2C33;
++  119         }
++  120 
++  121         @media (max-width: 768px) {
++  122             .message-bubble {
++  123                 max-width: 80%;
++  124             }
++  125         }
++  126 
++  127         .fade-in {
++  128             animation: fadeIn 0.2s ease-in;
++  129         }
++  130 
++  131         @keyframes fadeIn {
++  132             from { opacity: 0; transform: translateY(5px); }
++  133             to { opacity: 1; transform: translateY(0); }
++  134         }
++  135 
++  136         .typing-indicator span {
++  137             display: inline-block;
++  138             width: 8px;
++  139             height: 8px;
++  140             border-radius: 50%;
++  141             background: #90949c;
++  142             animation: typing 1.4s infinite;
++  143         }
++  144 
++  145         .typing-indicator span:nth-child(2) {
++  146             animation-delay: 0.2s;
++  147         }
++  148 
++  149         .typing-indicator span:nth-child(3) {
++  150             animation-delay: 0.4s;
++  151         }
++  152 
++  153         @keyframes typing {
++  154             0%, 60%, 100% { transform: translateY(0); }
++  155             30% { transform: translateY(-10px); }
++  156         }
++  157 
++  158         .voice-recording {
++  159             animation: pulse 1.5s infinite;
++  160         }
++  161 
++  162         @keyframes pulse {
++  163             0%, 100% { opacity: 1; }
++  164             50% { opacity: 0.5; }
++  165         }
++  166 
++  167         .media-preview {
++  168             max-width: 300px;
++  169             max-height: 300px;
++  170             border-radius: 8px;
++  171         }
++  172 
++  173         @media (max-width: 768px) {
++  174             .media-preview {
++  175                 max-width: 220px;
++  176                 max-height: 220px;
++  177             }
++  178         }
++  179 
++  180         .status-dot {
++  181             width: 10px;
++  182             height: 10px;
++  183             border-radius: 50%;
++  184             border: 2px solid white;
++  185         }
++  186 
++  187         .unread-badge {
++  188             min-width: 20px;
++  189             height: 20px;
++  190             border-radius: 10px;
++  191             display: flex;
++  192             align-items: center;
++  193             justify-content: center;
++  194             font-size: 12px;
++  195         }
++  196 
++  197         .login-container {
++  198             min-height: 100vh;
++  199             display: flex;
++  200             align-items: center;
++  201             justify-content: center;
++  202             background: linear-gradient(135deg, #075E54 0%, #128C7E 100%);
++  203         }
++  204     </style>
++  205 </head>
++  206 <body class="bg-white dark:bg-wa-dark-bg text-gray-900 dark:text-gray-100">
++  207     <!-- Login Screen -->
++  208     <div id="loginScreen" class="login-container">
++  209         <div class="bg-white dark:bg-wa-dark-panel rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4">
++  210             <div class="text-center mb-8">
++  211                 <div class="w-20 h-20 mx-auto mb-4 bg-wa-green rounded-full flex items-center justify-center">
++  212                     <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
++  213                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
++  214                     </svg>
++  215                 </div>
++  216                 <h1 class="text-3xl font-bold text-gray-800 dark:text-white mb-2">WhatsUp</h1>
++  217                 <p class="text-gray-600 dark:text-gray-400">Real-time messaging with Firebase</p>
++  218             </div>
++  219 
++  220             <!-- Firebase Config Notice -->
++  221             <div id="configNotice" class="mb-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
++  222                 <div class="flex items-start space-x-3">
++  223                     <svg class="w-5 h-5 text-yellow-600 dark:text-yellow-500 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
++  224                         <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
++  225                     </svg>
++  226                     <div class="flex-1">
++  227                         <p class="text-sm font-semibold text-yellow-800 dark:text-yellow-500 mb-1">Firebase Setup Required</p>
++  228                         <p class="text-xs text-yellow-700 dark:text-yellow-600">Click "Setup Instructions" below to configure your Firebase project</p>
++  229                     </div>
++  230                 </div>
++  231             </div>
++  232 
++  233             <div id="loginForm">
++  234                 <div class="mb-6">
++  235                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Your Name</label>
++  236                     <input type="text" id="displayName" placeholder="Enter your name" class="w-full px-4 py-3 text-base rounded-lg bg-gray-100 dark:bg-wa-dark-bg border-0 focus:outline-none focus:ring-2 focus:ring-wa-teal">
++  237                 </div>
++  238                 <div class="mb-6">
++  239                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Email</label>
++  240                     <input type="email" id="emailInput" placeholder="your@email.com" class="w-full px-4 py-3 text-base rounded-lg bg-gray-100 dark:bg-wa-dark-bg border-0 focus:outline-none focus:ring-2 focus:ring-wa-teal">
++  241                 </div>
++  242                 <div class="mb-6">
++  243                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Password</label>
++  244                     <input type="password" id="passwordInput" placeholder="••••••••" class="w-full px-4 py-3 text-base rounded-lg bg-gray-100 dark:bg-wa-dark-bg border-0 focus:outline-none focus:ring-2 focus:ring-wa-teal">
++  245                 </div>
++  246                 <button id="loginBtn" class="w-full bg-wa-teal hover:bg-wa-green-light text-white font-semibold py-3 rounded-lg transition mb-3">
++  247                     Sign In / Sign Up
++  248                 </button>
++  249                 <button id="setupBtn" class="w-full bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-semibold py-3 rounded-lg transition">
++  250                     📖 Setup Instructions
++  251                 </button>
++  252                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-4 text-center">
++  253                     New users will be automatically registered
++  254                 </p>
++  255             </div>
++  256 
++  257             <div id="loginError" class="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg hidden">
++  258                 <p class="text-sm text-red-700 dark:text-red-400"></p>
++  259             </div>
++  260         </div>
++  261     </div>
++  262 
++  263     <!-- Main App (hidden until logged in) -->
++  264     <div id="mainApp" class="hidden h-screen overflow-hidden">
++  265         <div class="flex h-full">
++  266             <!-- Sidebar -->
++  267             <div id="sidebar" class="w-full md:w-96 bg-white dark:bg-wa-dark-panel flex flex-col border-r border-gray-200 dark:border-gray-800">
++  268                 <!-- Header -->
++  269                 <div class="bg-wa-green dark:bg-wa-dark-panel px-4 py-3 flex items-center justify-between">
++  270                     <div class="flex items-center space-x-3">
++  271                         <div class="w-10 h-10 rounded-full bg-wa-teal flex items-center justify-center text-white font-semibold cursor-pointer" id="userAvatar"></div>
++  272                         <div>
++  273                             <h1 class="text-lg font-semibold text-white" id="userName">WhatsUp</h1>
++  274                             <p class="text-xs text-gray-200" id="userEmail"></p>
++  275                         </div>
++  276                     </div>
++  277                     <div class="flex items-center space-x-2">
++  278                         <button id="newChatBtn" class="text-white hover:bg-wa-green-dark rounded-full p-2 transition" title="New Chat">
++  279                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
++  280                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
++  281                             </svg>
++  282                         </button>
++  283                         <button id="logoutBtn" class="text-white hover:bg-wa-green-dark rounded-full p-2 transition" title="Logout">
++  284                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
++  285                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
++  286                             </svg>
++  287                         </button>
++  288                     </div>
++  289                 </div>
++  290 
++  291                 <!-- Search Bar -->
++  292                 <div class="px-3 py-2 bg-white dark:bg-wa-dark-panel">
++  293                     <div class="relative">
++  294                         <input type="text" id="searchInput" placeholder="Search or start new chat" class="w-full pl-14 pr-4 py-2 text-base rounded-lg bg-gray-100 dark:bg-wa-dark-bg border-0 focus:outline-none">
++  295                         <svg class="w-5 h-5 absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
++  296                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
++  297                         </svg>
++  298                     </div>
++  299                 </div>
++  300 
++  301                 <!-- Chats List -->
++  302                 <div id="chatsList" class="flex-1 overflow-y-auto chat-scroll bg-white dark:bg-wa-dark-panel">
++  303                     <div class="p-8 text-center text-gray-400">
++  304                         <p class="text-sm">No chats yet. Start a new conversation!</p>
++  305                     </div>
++  306                 </div>
++  307             </div>
++  308 
++  309             <!-- Main Chat Area -->
++  310             <div id="chatArea" class="flex-1 flex flex-col hidden md:flex">
++  311                 <!-- Chat Header -->
++  312                 <div id="chatHeader" class="bg-wa-green dark:bg-wa-dark-panel px-4 py-3 flex items-center justify-between border-b border-gray-200 dark:border-gray-800">
++  313                     <div class="flex items-center space-x-3">
++  314                         <button id="backBtn" class="md:hidden text-white hover:bg-wa-green-dark rounded-full p-2">
++  315                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
++  316                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
++  317                             </svg>
++  318                         </button>
++  319                         <div class="relative cursor-pointer">
++  320                             <div id="chatAvatar" class="w-10 h-10 rounded-full bg-wa-teal flex items-center justify-center text-white font-semibold"></div>
++  321                             <div id="onlineStatus" class="absolute bottom-0 right-0 status-dot bg-gray-400 hidden"></div>
++  322                         </div>
++  323                         <div>
++  324                             <h2 id="chatName" class="font-semibold text-white"></h2>
++  325                             <p id="chatStatus" class="text-xs text-gray-200 dark:text-gray-400"></p>
++  326                         </div>
++  327                     </div>
++  328                 </div>
++  329 
++  330                 <!-- Messages Area -->
++  331                 <div id="messagesArea" class="flex-1 overflow-y-auto p-4 space-y-2 chat-scroll wa-bg-pattern dark:wa-bg-pattern-dark">
++  332                     <div class="flex items-center justify-center h-full text-gray-400">
++  333                         <div class="text-center">
++  334                             <div class="w-32 h-32 mx-auto mb-4 opacity-20">
++  335                                 <svg fill="currentColor" viewBox="0 0 20 20">
++  336                                     <path d="M2 5a2 2 0 012-2h7a2 2 0 012 2v4a2 2 0 01-2 2H9l-3 3v-3H4a2 2 0 01-2-2V5z"></path>
++  337                                     <path d="M15 7v2a4 4 0 01-4 4H9.828l-1.766 1.767c.28.149.599.233.938.233h2l3 3v-3h2a2 2 0 002-2V9a2 2 0 00-2-2h-1z"></path>
++  338                                 </svg>
++  339                             </div>
++  340                             <p class="text-sm">Select a chat to start messaging</p>
++  341                         </div>
++  342                     </div>
++  343                 </div>
++  344 
++  345                 <!-- Message Input Area -->
++  346                 <div id="inputArea" class="bg-wa-light-bg dark:bg-wa-dark-panel px-4 py-2">
++  347                     <div class="flex items-end space-x-2">
++  348                         <button id="emojiBtn" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 p-2">
++  349                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
++  350                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
++  351                             </svg>
++  352                         </button>
++  353                         <div class="flex-1 relative">
++  354                             <textarea id="messageInput" placeholder="Type a message" rows="1" class="w-full px-4 py-3 pr-12 text-base rounded-full bg-white dark:bg-wa-dark-bg focus:outline-none resize-none"></textarea>
++  355                         </div>
++  356                         <button id="sendBtn" class="bg-wa-teal text-white p-3 rounded-full hover:bg-wa-green-light transition">
++  357                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
++  358                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
++  359                             </svg>
++  360                         </button>
++  361                     </div>
++  362                 </div>
++  363             </div>
++  364 
++  365             <!-- Empty State (Desktop) -->
++  366             <div id="emptyState" class="flex-1 hidden md:flex items-center justify-center bg-wa-light-bg dark:bg-wa-dark-bg border-l border-gray-200 dark:border-gray-800">
++  367                 <div class="text-center px-4">
++  368                     <div class="w-64 h-64 mx-auto mb-8">
++  369                         <svg viewBox="0 0 303 172" class="opacity-10">
++  370                             <circle cx="150" cy="86" r="80" fill="#128C7E"/>
++  371                             <path d="M150 40 C120 40 100 60 100 90 C100 100 105 110 112 118 L108 140 L130 136 C138 143 144 146 150 146 C180 146 200 126 200 96 C200 66 180 46 150 46 Z" fill="white"/>
++  372                         </svg>
++  373                     </div>
++  374                     <h3 class="text-3xl font-light mb-4 text-gray-600 dark:text-gray-400">WhatsUp Web</h3>
++  375                     <p class="text-gray-500 dark:text-gray-500 mb-2">Real-time messaging powered by Firebase</p>
++  376                     <p class="text-gray-500 dark:text-gray-500">Start a conversation to begin chatting</p>
++  377                 </div>
++  378             </div>
++  379         </div>
++  380     </div>
++  381 
++  382     <script>
++  383         // Dark mode initialization
++  384         if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
++  385             document.documentElement.classList.add('dark');
++  386         }
++  387         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
++  388             if (event.matches) {
++  389                 document.documentElement.classList.add('dark');
++  390             } else {
++  391                 document.documentElement.classList.remove('dark');
++  392             }
++  393         });
++  394 
++  395         // ===== FIREBASE CONFIGURATION =====
++  396         // IMPORTANT: Replace this with YOUR Firebase config from Firebase Console
++  397         const firebaseConfig = {
++  398         apiKey: "AIzaSyCkrpCMbn99bI4ExbHG2iaDTUBFbJIdBB4",     
++  399           authDomain: "whatsup-d55ed.firebaseapp.com",   
++  400           databaseURL: "https://whatsup-d55ed-default-rtdb.asia-southeast1.firebasedatabase.app",    
++  401           projectId: "whatsup-d55ed",   
++  402           storageBucket: "whatsup-d55ed.firebasestorage.app"   
++  403           messagingSenderId: "929926223347",   
++  404            appId: "1:929926223347:web:2c67b4942d2087d2af2e86"              
++  407         };
++  408 
++  409         // Check if Firebase is configured
++  410         let isFirebaseConfigured = false;
++  411         try {
++  412             if (firebaseConfig.apiKey !== "YOUR_API_KEY_HERE") {
++  413                 firebase.initializeApp(firebaseConfig);
++  414                 isFirebaseConfigured = true;
++  415                 document.getElementById('configNotice').style.display = 'none';
++  416             }
++  417         } catch (error) {
++  418             console.log('Firebase initialization error:', error);
++  419         }
++  420 
++  421         // ===== APP STATE =====
++  422         let currentUser = null;
++  423         let currentChat = null;
++  424         let chatsRef = null;
++  425         let usersRef = null;
++  426         let messagesListeners = {};
++  427 
++  428         // ===== DOM ELEMENTS =====
++  429         const loginScreen = document.getElementById('loginScreen');
++  430         const mainApp = document.getElementById('mainApp');
++  431         const displayNameInput = document.getElementById('displayName');
++  432         const emailInput = document.getElementById('emailInput');
++  433         const passwordInput = document.getElementById('passwordInput');
++  434         const loginBtn = document.getElementById('loginBtn');
++  435         const setupBtn = document.getElementById('setupBtn');
++  436         const logoutBtn = document.getElementById('logoutBtn');
++  437         const loginError = document.getElementById('loginError');
++  438         
++  439         const chatsList = document.getElementById('chatsList');
++  440         const chatArea = document.getElementById('chatArea');
++  441         const emptyState = document.getElementById('emptyState');
++  442         const sidebar = document.getElementById('sidebar');
++  443         const messagesArea = document.getElementById('messagesArea');
++  444         const messageInput = document.getElementById('messageInput');
++  445         const sendBtn = document.getElementById('sendBtn');
++  446         const newChatBtn = document.getElementById('newChatBtn');
++  447         const backBtn = document.getElementById('backBtn');
++  448         
++  449         const userAvatar = document.getElementById('userAvatar');
++  450         const userName = document.getElementById('userName');
++  451         const userEmail = document.getElementById('userEmail');
++  452         const chatName = document.getElementById('chatName');
++  453         const chatAvatar = document.getElementById('chatAvatar');
++  454         const chatStatus = document.getElementById('chatStatus');
++  455         const onlineStatus = document.getElementById('onlineStatus');
++  456         const searchInput = document.getElementById('searchInput');
++  457 
++  458         // ===== SETUP INSTRUCTIONS =====
++  459         setupBtn.addEventListener('click', () => {
++  460             showSetupInstructions();
++  461         });
++  462 
++  463         function showSetupInstructions() {
++  464             const modal = document.createElement('div');
++  465             modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto';
++  466             modal.innerHTML = `
++  467                 <div class="bg-white dark:bg-wa-dark-panel rounded-lg shadow-lg max-w-3xl w-full p-6 my-8 max-h-[90vh] overflow-y-auto">
++  468                     <div class="flex items-center justify-between mb-4">
++  469                         <h3 class="text-2xl font-bold text-gray-800 dark:text-white">🔥 Firebase Setup Guide</h3>
++  470                         <button class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 text-2xl" onclick="this.closest('.fixed').remove()">&times;</button>
++  471                     </div>
++  472                     
++  473                     <div class="space-y-6 text-sm">
++  474                         <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
++  475                             <p class="text-blue-800 dark:text-blue-300 font-semibold mb-2">📋 Quick Overview</p>
++  476                             <p class="text-blue-700 dark:text-blue-400">Follow these steps to set up Firebase for real-time messaging. This is completely FREE for small projects!</p>
++  477                         </div>
++  478 
++  479                         <div class="border-l-4 border-wa-teal pl-4">
++  480                             <h4 class="font-bold text-lg mb-2">Step 1: Create Firebase Project</h4>
++  481                             <ol class="list-decimal list-inside space-y-2 text-gray-700 dark:text-gray-300">
++  482                                 <li>Go to <a href="https://console.firebase.google.com/" target="_blank" class="text-wa-teal hover:underline">Firebase Console</a></li>
++  483                                 <li>Click "Add project" or "Create a project"</li>
++  484                                 <li>Enter project name (e.g., "WhatsUp")</li>
++  485                                 <li>Disable Google Analytics (optional)</li>
++  486                                 <li>Click "Create project"</li>
++  487                             </ol>
++  488                         </div>
++  489 
++  490                         <div class="border-l-4 border-wa-teal pl-4">
++  491                             <h4 class="font-bold text-lg mb-2">Step 2: Get Firebase Config</h4>
++  492                             <ol class="list-decimal list-inside space-y-2 text-gray-700 dark:text-gray-300">
++  493                                 <li>In your Firebase project, click the web icon (&lt;/&gt;)</li>
++  494                                 <li>Enter app nickname (e.g., "WhatsUp Web")</li>
++  495                                 <li>Click "Register app"</li>
++  496                                 <li>Copy the <code class="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">firebaseConfig</code> object</li>
++  497                             </ol>
++  498                         </div>
++  499 
++  500                         <div class="border-l-4 border-wa-teal pl-4">
++  501                             <h4 class="font-bold text-lg mb-2">Step 3: Enable Authentication</h4>
++  502                             <ol class="list-decimal list-inside space-y-2 text-gray-700 dark:text-gray-300">
++  503                                 <li>In Firebase Console, go to "Authentication"</li>
++  504                                 <li>Click "Get started"</li>
++  505                                 <li>Click "Sign-in method" tab</li>
++  506                                 <li>Enable "Email/Password"</li>
++  507                                 <li>Click "Save"</li>
++  508                             </ol>
++  509                         </div>
++  510 
++  511                         <div class="border-l-4 border-wa-teal pl-4">
++  512                             <h4 class="font-bold text-lg mb-2">Step 4: Enable Realtime Database</h4>
++  513                             <ol class="list-decimal list-inside space-y-2 text-gray-700 dark:text-gray-300">
++  514                                 <li>In Firebase Console, go to "Realtime Database"</li>
++  515                                 <li>Click "Create Database"</li>
++  516                                 <li>Select a location (closest to your users)</li>
++  517                                 <li>Start in <strong>test mode</strong> (for development)</li>
++  518                                 <li>Click "Enable"</li>
++  519                             </ol>
++  520                         </div>
++  521 
++  522                         <div class="border-l-4 border-orange-500 pl-4">
++  523                             <h4 class="font-bold text-lg mb-2">Step 5: Update App Code</h4>
++  524                             <ol class="list-decimal list-inside space-y-2 text-gray-700 dark:text-gray-300">
++  525                                 <li>Open index.html in a text editor</li>
++  526                                 <li>Find the <code class="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded">firebaseConfig</code> section (around line 250)</li>
++  527                                 <li>Replace with YOUR config from Step 2</li>
++  528                                 <li>Save the file</li>
++  529                                 <li>Deploy to Netlify/GitHub Pages</li>
++  530                             </ol>
++  531                         </div>
++  532 
++  533                         <div class="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
++  534                             <p class="text-green-800 dark:text-green-300 font-semibold mb-2">✅ All Done!</p>
++  535                             <p class="text-green-700 dark:text-green-400">After completing these steps, refresh your app and sign in. You'll be able to message other users in real-time!</p>
++  536                         </div>
++  537 
++  538                         <div class="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
++  539                             <p class="font-semibold mb-2">💡 Need Help?</p>
++  540                             <p class="text-gray-600 dark:text-gray-400">Check the detailed guide in the README or ask for help!</p>
++  541                         </div>
++  542                     </div>
++  543 
++  544                     <div class="mt-6 flex justify-end">
++  545                         <button class="px-6 py-2 bg-wa-teal text-white rounded-lg hover:bg-wa-green-light transition" onclick="this.closest('.fixed').remove()">Got it!</button>
++  546                     </div>
++  547                 </div>
++  548             `;
++  549             document.body.appendChild(modal);
++  550         }
++  551 
++  552         // ===== AUTHENTICATION =====
++  553         loginBtn.addEventListener('click', handleLogin);
++  554 
++  555         async function handleLogin() {
++  556             if (!isFirebaseConfigured) {
++  557                 showAlert('Please configure Firebase first. Click "Setup Instructions" button.');
++  558                 return;
++  559             }
++  560 
++  561             const name = displayNameInput.value.trim();
++  562             const email = emailInput.value.trim();
++  563             const password = passwordInput.value;
++  564 
++  565             if (!name || !email || !password) {
++  566                 showError('Please fill in all fields');
++  567                 return;
++  568             }
++  569 
++  570             if (password.length < 6) {
++  571                 showError('Password must be at least 6 characters');
++  572                 return;
++  573             }
++  574 
++  575             try {
++  576                 loginBtn.disabled = true;
++  577                 loginBtn.textContent = 'Signing in...';
++  578 
++  579                 // Try to sign in, if fails, create account
++  580                 let userCredential;
++  581                 try {
++  582                     userCredential = await firebase.auth().signInWithEmailAndPassword(email, password);
++  583                 } catch (signInError) {
++  584                     if (signInError.code === 'auth/user-not-found' || signInError.code === 'auth/wrong-password') {
++  585                         // Create new account
++  586                         userCredential = await firebase.auth().createUserWithEmailAndPassword(email, password);
++  587                         await userCredential.user.updateProfile({ displayName: name });
++  588                         
++  589                         // Save user data to database
++  590                         await firebase.database().ref('users/' + userCredential.user.uid).set({
++  591                             displayName: name,
++  592                             email: email,
++  593                             createdAt: Date.now(),
++  594                             online: true
++  595                         });
++  596                     } else {
++  597                         throw signInError;
++  598                     }
++  599                 }
++  600 
++  601                 currentUser = userCredential.user;
++  602                 initializeApp();
++  603 
++  604             } catch (error) {
++  605                 console.error('Login error:', error);
++  606                 showError(getErrorMessage(error.code));
++  607                 loginBtn.disabled = false;
++  608                 loginBtn.textContent = 'Sign In / Sign Up';
++  609             }
++  610         }
++  611 
++  612         function showError(message) {
++  613             loginError.classList.remove('hidden');
++  614             loginError.querySelector('p').textContent = message;
++  615             setTimeout(() => {
++  616                 loginError.classList.add('hidden');
++  617             }, 5000);
++  618         }
++  619 
++  620         function getErrorMessage(code) {
++  621             const messages = {
++  622                 'auth/invalid-email': 'Invalid email address',
++  623                 'auth/user-disabled': 'This account has been disabled',
++  624                 'auth/user-not-found': 'No account found with this email',
++  625                 'auth/wrong-password': 'Incorrect password',
++  626                 'auth/email-already-in-use': 'Email already in use',
++  627                 'auth/weak-password': 'Password is too weak'
++  628             };
++  629             return messages[code] || 'An error occurred. Please try again.';
++  630         }
++  631 
++  632         // ===== APP INITIALIZATION =====
++  633         function initializeApp() {
++  634             loginScreen.classList.add('hidden');
++  635             mainApp.classList.remove('hidden');
++  636 
++  637             // Set user info
++  638             const name = currentUser.displayName || currentUser.email.split('@')[0];
++  639             userAvatar.textContent = name.charAt(0).toUpperCase();
++  640             userName.textContent = name;
++  641             userEmail.textContent = currentUser.email;
++  642 
++  643             // Initialize database references
++  644             chatsRef = firebase.database().ref('chats');
++  645             usersRef = firebase.database().ref('users');
++  646 
++  647             // Set user online
++  648             firebase.database().ref('users/' + currentUser.uid + '/online').set(true);
++  649             firebase.database().ref('users/' + currentUser.uid + '/online').onDisconnect().set(false);
++  650 
++  651             // Load chats
++  652             loadChats();
++  653             setupEventListeners();
++  654         }
++  655 
++  656         // ===== LOAD CHATS =====
++  657         function loadChats() {
++  658             const userChatsRef = firebase.database().ref('userChats/' + currentUser.uid);
++  659             
++  660             userChatsRef.on('value', (snapshot) => {
++  661                 const chats = [];
++  662                 const promises = [];
++  663 
++  664                 snapshot.forEach((childSnapshot) => {
++  665                     const chatId = childSnapshot.key;
++  666                     const chatData = childSnapshot.val();
++  667                     
++  668                     const promise = firebase.database().ref('chats/' + chatId).once('value').then((chatSnapshot) => {
++  669                         if (chatSnapshot.exists()) {
++  670                             const chat = chatSnapshot.val();
++  671                             const otherUserId = chat.participants.find(id => id !== currentUser.uid);
++  672                             
++  673                             return firebase.database().ref('users/' + otherUserId).once('value').then((userSnapshot) => {
++  674                                 const userData = userSnapshot.val();
++  675                                 return {
++  676                                     id: chatId,
++  677                                     name: userData?.displayName || 'Unknown User',
++  678                                     email: userData?.email || '',
++  679                                     online: userData?.online || false,
++  680                                     lastMessage: chat.lastMessage || 'Start chatting',
++  681                                     time: chat.lastMessageTime ? formatTime(chat.lastMessageTime) : 'Now'
++  682                                 };
++  683                             });
++  684                         }
++  685                     });
++  686                     
++  687                     promises.push(promise);
++  688                 });
++  689 
++  690                 Promise.all(promises).then((results) => {
++  691                     renderChats(results.filter(r => r));
++  692                 });
++  693             });
++  694         }
++  695 
++  696         function renderChats(chats) {
++  697             if (chats.length === 0) {
++  698                 chatsList.innerHTML = '<div class="p-8 text-center text-gray-400"><p class="text-sm">No chats yet. Start a new conversation!</p></div>';
++  699                 return;
++  700             }
++  701 
++  702             chatsList.innerHTML = chats.map(chat => `
++  703                 <div class="chat-item px-4 py-3 border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-wa-dark-bg cursor-pointer transition" data-id="${chat.id}">
++  704                     <div class="flex items-center space-x-3">
++  705                         <div class="relative flex-shrink-0">
++  706                             <div class="w-12 h-12 rounded-full bg-gradient-to-br from-wa-green to-wa-teal flex items-center justify-center text-white font-semibold">
++  707                                 ${chat.name.charAt(0).toUpperCase()}
++  708                             </div>
++  709                             ${chat.online ? '<div class="absolute bottom-0 right-0 status-dot bg-wa-teal"></div>' : ''}
++  710                         </div>
++  711                         <div class="flex-1 min-w-0">
++  712                             <div class="flex items-center justify-between mb-1">
++  713                                 <h3 class="font-semibold truncate text-gray-700 dark:text-gray-300">${escapeHtml(chat.name)}</h3>
++  714                                 <span class="text-xs text-gray-500 dark:text-gray-400">${chat.time}</span>
++  715                             </div>
++  716                             <p class="text-sm text-gray-500 dark:text-gray-400 truncate">${escapeHtml(chat.lastMessage)}</p>
++  717                         </div>
++  718                     </div>
++  719                 </div>
++  720             `).join('');
++  721 
++  722             document.querySelectorAll('.chat-item').forEach(item => {
++  723                 item.addEventListener('click', () => {
++  724                     openChat(item.dataset.id);
++  725                 });
++  726             });
++  727         }
++  728 
++  729         // ===== OPEN CHAT =====
++  730         function openChat(chatId) {
++  731             currentChat = chatId;
++  732 
++  733             // Mobile view
++  734             if (window.innerWidth < 768) {
++  735                 sidebar.classList.add('hidden');
++  736                 chatArea.classList.remove('hidden');
++  737                 chatArea.classList.add('flex');
++  738             }
++  739 
++  740             emptyState.classList.add('hidden');
++  741             chatArea.classList.remove('hidden');
++  742             chatArea.classList.add('flex');
++  743 
++  744             // Load chat data
++  745             firebase.database().ref('chats/' + chatId).once('value').then((snapshot) => {
++  746                 const chat = snapshot.val();
++  747                 const otherUserId = chat.participants.find(id => id !== currentUser.uid);
++  748                 
++  749                 firebase.database().ref('users/' + otherUserId).once('value').then((userSnapshot) => {
++  750                     const userData = userSnapshot.val();
++  751                     chatName.textContent = userData?.displayName || 'Unknown';
++  752                     chatAvatar.textContent = (userData?.displayName || 'U').charAt(0).toUpperCase();
++  753                     chatStatus.textContent = userData?.online ? 'online' : 'offline';
++  754                     
++  755                     if (userData?.online) {
++  756                         onlineStatus.classList.remove('hidden');
++  757                         onlineStatus.classList.add('bg-wa-teal');
++  758                     } else {
++  759                         onlineStatus.classList.add('hidden');
++  760                     }
++  761                 });
++  762             });
++  763 
++  764             // Load messages
++  765             loadMessages(chatId);
++  766         }
++  767 
++  768         // ===== LOAD MESSAGES =====
++  769         function loadMessages(chatId) {
++  770             const messagesRef = firebase.database().ref('messages/' + chatId);
++  771             
++  772             // Remove old listener
++  773             if (messagesListeners[chatId]) {
++  774                 messagesRef.off('child_added', messagesListeners[chatId]);
++  775             }
++  776 
++  777             messagesArea.innerHTML = '';
++  778 
++  779             // Listen for messages
++  780             messagesListeners[chatId] = messagesRef.on('child_added', (snapshot) => {
++  781                 const message = snapshot.val();
++  782                 appendMessage(message);
++  783             });
++  784         }
++  785 
++  786         function appendMessage(msg) {
++  787             const isSent = msg.senderId === currentUser.uid;
++  788             const alignClass = isSent ? 'justify-end' : 'justify-start';
++  789             const bgClass = isSent ? 'bg-wa-sent dark:bg-wa-sent-dark text-gray-900 dark:text-white' : 'bg-wa-received dark:bg-wa-received-dark text-gray-900 dark:text-white';
++  790             const tailClass = isSent ? 'message-tail-sent' : 'message-tail-received';
++  791 
++  792             const messageDiv = document.createElement('div');
++  793             messageDiv.className = `flex ${alignClass} fade-in`;
++  794             messageDiv.innerHTML = `
++  795                 <div class="message-bubble ${bgClass} rounded-lg px-3 py-2 shadow-sm relative">
++  796                     <div class="${tailClass}"></div>
++  797                     <p class="break-words">${escapeHtml(msg.text)}</p>
++  798                     <div class="flex items-center justify-end space-x-1 mt-1">
++  799                         <span class="text-xs opacity-60">${formatTime(msg.timestamp)}</span>
++  800                     </div>
++  801                 </div>
++  802             `;
++  803 
++  804             messagesArea.appendChild(messageDiv);
++  805             messagesArea.scrollTop = messagesArea.scrollHeight;
++  806         }
++  807 
++  808         // ===== SEND MESSAGE =====
++  809         sendBtn.addEventListener('click', sendMessage);
++  810         messageInput.addEventListener('keydown', (e) => {
++  811             if (e.key === 'Enter' && !e.shiftKey) {
++  812                 e.preventDefault();
++  813                 sendMessage();
++  814             }
++  815         });
++  816 
++  817         function sendMessage() {
++  818             const text = messageInput.value.trim();
++  819             if (!text || !currentChat) return;
++  820 
++  821             const message = {
++  822                 text: text,
++  823                 senderId: currentUser.uid,
++  824                 timestamp: Date.now()
++  825             };
++  826 
++  827             firebase.database().ref('messages/' + currentChat).push(message);
++  828             firebase.database().ref('chats/' + currentChat).update({
++  829                 lastMessage: text,
++  830                 lastMessageTime: Date.now()
++  831             });
++  832 
++  833             messageInput.value = '';
++  834         }
++  835 
++  836         // ===== NEW CHAT =====
++  837         newChatBtn.addEventListener('click', showNewChatDialog);
++  838 
++  839         function showNewChatDialog() {
++  840             const modal = document.createElement('div');
++  841             modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4';
++  842             modal.innerHTML = `
++  843                 <div class="bg-white dark:bg-wa-dark-panel rounded-lg shadow-lg max-w-md w-full p-6">
++  844                     <h3 class="text-xl font-semibold mb-4">New Chat</h3>
++  845                     <input type="email" id="newChatEmail" placeholder="Enter email address..." class="w-full px-4 py-3 text-base rounded-lg bg-gray-100 dark:bg-wa-dark-bg border-0 focus:outline-none focus:ring-2 focus:ring-wa-teal mb-4">
++  846                     <div class="flex justify-end space-x-3">
++  847                         <button class="px-5 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-wa-dark-bg rounded" onclick="this.closest('.fixed').remove()">Cancel</button>
++  848                         <button class="px-5 py-2 bg-wa-teal text-white hover:bg-wa-green-light rounded" onclick="createNewChat()">Start Chat</button>
++  849                     </div>
++  850                 </div>
++  851             `;
++  852             document.body.appendChild(modal);
++  853             setTimeout(() => document.getElementById('newChatEmail').focus(), 100);
++  854         }
++  855 
++  856         async function createNewChat() {
++  857             const email = document.getElementById('newChatEmail').value.trim();
++  858             if (!email) {
++  859                 showAlert('Please enter an email address');
++  860                 return;
++  861             }
++  862 
++  863             if (email === currentUser.email) {
++  864                 showAlert('You cannot chat with yourself!');
++  865                 return;
++  866             }
++  867 
++  868             try {
++  869                 // Find user by email
++  870                 const usersSnapshot = await firebase.database().ref('users').orderByChild('email').equalTo(email).once('value');
++  871                 
++  872                 if (!usersSnapshot.exists()) {
++  873                     showAlert('User not found. Make sure they have an account!');
++  874                     return;
++  875                 }
++  876 
++  877                 let otherUserId;
++  878                 usersSnapshot.forEach((child) => {
++  879                     otherUserId = child.key;
++  880                 });
++  881 
++  882                 // Check if chat already exists
++  883                 const existingChatSnapshot = await firebase.database().ref('userChats/' + currentUser.uid).once('value');
++  884                 let existingChatId = null;
++  885 
++  886                 for (let chatId in existingChatSnapshot.val()) {
++  887                     const chatSnapshot = await firebase.database().ref('chats/' + chatId).once('value');
++  888                     const chat = chatSnapshot.val();
++  889                     if (chat.participants.includes(otherUserId)) {
++  890                         existingChatId = chatId;
++  891                         break;
++  892                     }
++  893                 }
++  894 
++  895                 if (existingChatId) {
++  896                     document.querySelector('.fixed').remove();
++  897                     openChat(existingChatId);
++  898                     return;
++  899                 }
++  900 
++  901                 // Create new chat
++  902                 const newChatRef = firebase.database().ref('chats').push();
++  903                 const chatId = newChatRef.key;
++  904 
++  905                 await newChatRef.set({
++  906                     participants: [currentUser.uid, otherUserId],
++  907                     createdAt: Date.now(),
++  908                     lastMessage: 'Start chatting',
++  909                     lastMessageTime: Date.now()
++  910                 });
++  911 
++  912                 await firebase.database().ref('userChats/' + currentUser.uid + '/' + chatId).set(true);
++  913                 await firebase.database().ref('userChats/' + otherUserId + '/' + chatId).set(true);
++  914 
++  915                 document.querySelector('.fixed').remove();
++  916                 openChat(chatId);
++  917 
++  918             } catch (error) {
++  919                 console.error('Error creating chat:', error);
++  920                 showAlert('Failed to create chat. Please try again.');
++  921             }
++  922         }
++  923 
++  924         // ===== LOGOUT =====
++  925         logoutBtn.addEventListener('click', () => {
++  926             if (isFirebaseConfigured) {
++  927                 firebase.auth().signOut().then(() => {
++  928                     location.reload();
++  929                 });
++  930             }
++  931         });
++  932 
++  933         // ===== UTILITIES =====
++  934         function formatTime(timestamp) {
++  935             const date = new Date(timestamp);
++  936             const now = new Date();
++  937             const diff = now - date;
++  938 
++  939             if (diff < 86400000) { // Less than 24 hours
++  940                 return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
++  941             } else if (diff < 604800000) { // Less than 7 days
++  942                 return date.toLocaleDateString('en-US', { weekday: 'short' });
++  943             } else {
++  944                 return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
++  945             }
++  946         }
++  947 
++  948         function escapeHtml(text) {
++  949             const div = document.createElement('div');
++  950             div.textContent = text;
++  951             return div.innerHTML;
++  952         }
++  953 
++  954         function showAlert(message) {
++  955             const modal = document.createElement('div');
++  956             modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4';
++  957             modal.innerHTML = `
++  958                 <div class="bg-white dark:bg-wa-dark-panel rounded-lg shadow-lg max-w-sm w-full p-6">
++  959                     <p class="text-gray-700 dark:text-gray-300 mb-4">${escapeHtml(message)}</p>
++  960                     <div class="flex justify-end">
++  961                         <button class="px-5 py-2 bg-wa-teal text-white hover:bg-wa-green-light rounded" onclick="this.closest('.fixed').remove()">OK</button>
++  962                     </div>
++  963                 </div>
++  964             `;
++  965             document.body.appendChild(modal);
++  966         }
++  967 
++  968         function setupEventListeners() {
++  969             backBtn.addEventListener('click', () => {
++  970                 sidebar.classList.remove('hidden');
++  971                 chatArea.classList.add('hidden');
++  972                 chatArea.classList.remove('flex');
++  973             });
++  974 
++  975             searchInput.addEventListener('input', (e) => {
++  976                 // Implement search filtering
++  977             });
++  978 
++  979             window.addEventListener('resize', () => {
++  980                 if (window.innerWidth >= 768) {
++  981                     sidebar.classList.remove('hidden');
++  982                     if (currentChat) {
++  983                         chatArea.classList.remove('hidden');
++  984                         chatArea.classList.add('flex');
++  985                         emptyState.classList.add('hidden');
++  986                     } else {
++  987                         emptyState.classList.remove('hidden');
++  988                     }
++  989                 }
++  990             });
++  991         }
++  992 
++  993         // ===== CHECK AUTH STATE =====
++  994         if (isFirebaseConfigured) {
++  995             firebase.auth().onAuthStateChanged((user) => {
++  996                 if (user) {
++  997                     currentUser = user;
++  998                     initializeApp();
++  999                 }
++ 1000             });
++ 1001         }
++ 1002 
++ 1003         // ===== PWA MANIFEST =====
++ 1004         const manifestData = {
++ 1005             name: "WhatsUp - Real Messaging",
++ 1006             short_name: "WhatsUp",
++ 1007             description: "Real-time messaging app powered by Firebase",
++ 1008             start_url: "./",
++ 1009             display: "standalone",
++ 1010             background_color: "#FFFFFF",
++ 1011             theme_color: "#075E54",
++ 1012             orientation: "portrait-primary",
++ 1013             icons: [
++ 1014                 {
++ 1015                     src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><circle cx='96' cy='96' r='88' fill='%23075E54'/><path d='M96 40 C70 40 50 60 50 86 C50 96 54 106 60 114 L56 136 L78 132 C86 138 91 140 96 140 C122 140 142 120 142 94 C142 68 122 48 96 48 Z M96 54 C114 54 128 68 128 86 C128 104 114 118 96 118 C90 118 84 116 78 112 L64 114 L66 100 C62 94 60 90 60 86 C60 68 74 54 96 54 Z' fill='white'/></svg>",
++ 1016                     sizes: "192x192",
++ 1017                     type: "image/svg+xml",
++ 1018                     purpose: "any maskable"
++ 1019                 },
++ 1020                 {
++ 1021                     src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><circle cx='256' cy='256' r='230' fill='%23075E54'/><path d='M256 106 C186 106 132 160 132 230 C132 250 140 270 152 288 L144 344 L200 336 C218 348 237 354 256 354 C326 354 380 300 380 230 C380 160 326 106 256 106 Z M256 134 C308 134 352 178 352 230 C352 282 308 326 256 326 C244 326 232 324 220 318 L172 324 L178 276 C168 264 164 248 164 230 C164 178 208 134 256 134 Z' fill='white'/></svg>",
++ 1022                     sizes: "512x512",
++ 1023                     type: "image/svg+xml",
++ 1024                     purpose: "any maskable"
++ 1025                 }
++ 1026             ]
++ 1027         };
++ 1028 
++ 1029         const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
++ 1030         const manifestURL = URL.createObjectURL(manifestBlob);
++ 1031         document.querySelector('link[rel="manifest"]').setAttribute('href', manifestURL);
++ 1032     </script>
++ 1033 </body>
++ 1034 </html>
